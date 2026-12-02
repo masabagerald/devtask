@@ -11,6 +11,7 @@ pub enum TaskError {
     },
     EmptyTitle,
     TaskNotFound(u32),
+    InvalidPriority(String),
 }
 
 impl TaskError {
@@ -26,6 +27,8 @@ impl TaskError {
             }
             TaskError::EmptyTitle => "Task title cannot be empty".into(),
             TaskError::TaskNotFound(id) => format!("Task with id {} not found", id),
+
+            TaskError::InvalidPriority(msg) => format!("Invalid priority: {}", msg),
         }
     }
 }
@@ -42,6 +45,7 @@ impl fmt::Display for TaskError {
             ),
             TaskError::EmptyTitle => write!(f, "Task title cannot be empty"),
             TaskError::TaskNotFound(id) => write!(f, "Task #{} not found", id),
+            TaskError::InvalidPriority(msg) => write!(f, "Invalid priority: {}", msg),
         }
     }
 }

@@ -83,6 +83,12 @@ impl TaskList {
     }
 }
 
+impl Default for TaskList {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
