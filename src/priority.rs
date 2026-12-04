@@ -1,6 +1,8 @@
+use crate::error::TaskError;
 use std::fmt;
+use std::str::FromStr;
 
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Eq, Ord,Default)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Eq, Ord, Default)]
 pub enum Priority {
     Low,
     #[default]
@@ -25,6 +27,20 @@ impl fmt::Display for Priority {
     }
 }
 
+impl FromStr for Priority {
+    type Err = TaskError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let lower = s.trim().to_lowercase();
+        match lower.as_str() {
+            "low" => Ok(Priority::Low),
+            "medium" => Ok(Priority::Medium),
+            "high" => Ok(Priority::High),
+            "critical" => Ok(Priority::Critical),
+            _ => Err(TaskError::InvalidPriority(s.to_string())),
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -33,5 +49,15 @@ mod tests {
     #[test]
     fn default_priority_is_medium() {
         assert_eq!(Priority::default(), Priority::Medium);
+    }
+
+    #[test]
+    fn parses_priority_ignoring_case() {
+        assert_eq!("HiGh".parse::<Priority>(), Ok(Priority::High));
+    }
+
+    #[test]
+    fn rejects_unknown_priority() {
+        assert!("urgent".parse::<Priority>().is_err());
     }
 }

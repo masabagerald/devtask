@@ -180,6 +180,4 @@ mod tests {
         let task2 = Task::new(2, "Longer title".into(), Priority::Low).unwrap();
         assert_eq!(longer_title(&task1, &task2), "Longer title");
     }
-
-   
 }

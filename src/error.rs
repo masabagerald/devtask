@@ -14,24 +14,6 @@ pub enum TaskError {
     InvalidPriority(String),
 }
 
-impl TaskError {
-    pub fn message(&self) -> String {
-        match self {
-            TaskError::InvalidTransition { task_id, from, to } => {
-                format!(
-                    "Task #{} cannot transition from {} to {}",
-                    task_id,
-                    from.label(),
-                    to.label()
-                )
-            }
-            TaskError::EmptyTitle => "Task title cannot be empty".into(),
-            TaskError::TaskNotFound(id) => format!("Task with id {} not found", id),
-
-            TaskError::InvalidPriority(msg) => format!("Invalid priority: {}", msg),
-        }
-    }
-}
 
 //Display for TaskError, in error.rs. Move the text from message() into fmt, then delete message(). Rust will point at every call you need to change, and each e.message() becomes just e inside println!.
 
@@ -55,6 +37,9 @@ mod tests {
 
     #[test]
     fn error_displays_readable_text() {
-        assert_eq!(TaskError::TaskNotFound(99).to_string(), "Task #99 not found");
+        assert_eq!(
+            TaskError::TaskNotFound(99).to_string(),
+            "Task #99 not found"
+        );
     }
 }

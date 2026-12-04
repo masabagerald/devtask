@@ -12,12 +12,10 @@ fn main() {
     }
 }
 
-
 fn run() -> Result<(), TaskError> {
     let mut list = TaskList::new();
 
-
-    //let _bad = devtask::task::Task::new(99, "   ".into(), Priority::Low)?; 
+    //let _bad = devtask::task::Task::new(99, "   ".into(), Priority::Low)?;
 
     list.add("Learn Rust".into(), Priority::High)?;
     list.add("Build a Rust project".into(), Priority::Critical)?;
@@ -47,6 +45,6 @@ fn run() -> Result<(), TaskError> {
     for task in list.sorted_by_priority() {
         println!("{task}");
     }
-   
+
     Ok(())
 }
