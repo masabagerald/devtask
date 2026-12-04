@@ -1,4 +1,5 @@
 use std::fmt;
+use std::num::ParseIntError;
 
 use crate::status::Status;
 
@@ -12,9 +13,8 @@ pub enum TaskError {
     EmptyTitle,
     TaskNotFound(u32),
     InvalidPriority(String),
+    InvalidNumber(ParseIntError),
 }
-
-//Display for TaskError, in error.rs. Move the text from message() into fmt, then delete message(). Rust will point at every call you need to change, and each e.message() becomes just e inside println!.
 
 impl fmt::Display for TaskError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -26,10 +26,22 @@ impl fmt::Display for TaskError {
             ),
             TaskError::EmptyTitle => write!(f, "Task title cannot be empty"),
             TaskError::TaskNotFound(id) => write!(f, "Task #{} not found", id),
-            TaskError::InvalidPriority(msg) => write!(f, "Invalid priority: {}", msg),
-        }
+            TaskError::InvalidPriority(input) => write!(
+                f,
+                "Invalid priority '{}' (expected low, medium, high or critical)",
+                input
+            ),
+            TaskError::InvalidNumber(err) => write!(f, "Invalid number: {}", err),
+        } // end match
+    } // end fn fmt
+} // end impl Display
+
+impl From<ParseIntError> for TaskError {
+    fn from(err: ParseIntError) -> Self {
+        TaskError::InvalidNumber(err)
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

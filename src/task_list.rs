@@ -88,6 +88,10 @@ impl Default for TaskList {
         Self::new()
     }
 }
+pub fn parse_id(input: &str) -> Result<u32, TaskError> {
+    let id = input.trim().parse::<u32>()?;
+    Ok(id)
+}
 
 #[cfg(test)]
 mod tests {
@@ -197,5 +201,20 @@ mod tests {
         let query = String::from("docs");
         let results = list.search(&query);
         assert_eq!(results.len(), 1);
+    }
+
+    #[test]
+    fn parse_id_accepts_a_number() {
+        assert_eq!(parse_id(" 42 "), Ok(42));
+    }
+
+    #[test]
+    fn parse_id_rejects_text() {
+        assert!(matches!(parse_id("abc"), Err(TaskError::InvalidNumber(_))));
+    }
+
+    #[test]
+    fn parse_id_rejects_negative() {
+        assert!(parse_id("-1").is_err());
     }
 }
