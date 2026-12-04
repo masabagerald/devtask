@@ -20,6 +20,9 @@ fn run() -> Result<(), TaskError> {
     list.add("Learn Rust".into(), Priority::High)?;
     list.add("Build a Rust project".into(), Priority::Critical)?;
     list.add("Write docs".into(), Priority::Medium)?;
+
+    let p: Priority = "urgent".parse()?;
+    list.add("Ship release".into(), p)?;
     println!("Total tasks: {}", list.len());
 
     // Status changes, including two that fail

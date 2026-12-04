@@ -14,7 +14,6 @@ pub enum TaskError {
     InvalidPriority(String),
 }
 
-
 //Display for TaskError, in error.rs. Move the text from message() into fmt, then delete message(). Rust will point at every call you need to change, and each e.message() becomes just e inside println!.
 
 impl fmt::Display for TaskError {
