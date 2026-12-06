@@ -42,6 +42,8 @@ impl From<ParseIntError> for TaskError {
     }
 }
 
+impl std::error::Error for TaskError {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
