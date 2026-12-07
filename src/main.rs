@@ -1,7 +1,9 @@
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use devtask::error::TaskError;
 use devtask::priority::Priority;
+use devtask::status::Status;
 use devtask::task_list::TaskList;
+use std::cmp::Reverse;
 use std::process;
 
 /// A simple task manager
@@ -23,7 +25,11 @@ enum Command {
         priority: Priority,
     },
     /// List tasks, highest priority first
-    List,
+    List {
+        /// Only show tasks with this status
+        #[arg(short, long)]
+        status: Option<StatusFilter>,
+    },
     /// Start a task
     Start {
         /// ID of the task
@@ -48,6 +54,29 @@ enum Command {
     },
 }
 
+/// The statuses a user can filter by on the command line.
+/// Keep in sync with `Status` in the library.
+#[derive(Clone, Copy, ValueEnum)]
+enum StatusFilter {
+    Todo,
+    InProgress,
+    Completed,
+    Blocked,
+}
+
+impl StatusFilter {
+    fn to_status(self) -> Status {
+        match self {
+            StatusFilter::Todo => Status::Todo,
+            StatusFilter::InProgress => Status::InProgress,
+            StatusFilter::Completed => Status::Completed,
+            StatusFilter::Blocked => Status::Blocked {
+                blocked_reason: String::new(),
+            },
+        }
+    }
+}
+
 fn main() {
     let cli = Cli::parse();
     if let Err(e) = run(cli) {
@@ -64,8 +93,16 @@ fn run(cli: Cli) -> Result<(), TaskError> {
             let id = list.add(title, priority)?;
             println!("Added task #{id}");
         }
-        Command::List => {
-            for task in list.sorted_by_priority() {
+        Command::List { status } => {
+            let tasks = match status {
+                Some(filter) => {
+                    let mut tasks = list.by_status(&filter.to_status());
+                    tasks.sort_by_key(|t| Reverse(t.priority()));
+                    tasks
+                }
+                None => list.sorted_by_priority(),
+            };
+            for task in tasks {
                 println!("{task}");
             }
         }
@@ -101,5 +138,7 @@ fn demo_list() -> Result<TaskList, TaskError> {
     list.add("Learn Rust".into(), Priority::High)?;
     list.add("Build a Rust project".into(), Priority::Critical)?;
     list.add("Write docs".into(), Priority::Medium)?;
+    list.start_task(1)?;
+    list.block_task(3, "Waiting on API keys".into())?;
     Ok(list)
 }

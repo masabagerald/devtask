@@ -1,49 +1,29 @@
-use std::fmt;
 use std::num::ParseIntError;
+use thiserror::Error;
 
 use crate::status::Status;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Error)]
 pub enum TaskError {
+    #[error("Task #{task_id} cannot transition from {from} to {to}")]
     InvalidTransition {
         task_id: u32,
         from: Status,
         to: Status,
     },
+
+    #[error("Task title cannot be empty")]
     EmptyTitle,
+
+    #[error("Task #{0} not found")]
     TaskNotFound(u32),
+
+    #[error("Invalid priority '{0}' (expected low, medium, high or critical)")]
     InvalidPriority(String),
-    InvalidNumber(ParseIntError),
+
+    #[error("Invalid number: {0}")]
+    InvalidNumber(#[from] ParseIntError),
 }
-
-impl fmt::Display for TaskError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            TaskError::InvalidTransition { task_id, from, to } => write!(
-                f,
-                "Task #{} cannot transition from {} to {}",
-                task_id, from, to
-            ),
-            TaskError::EmptyTitle => write!(f, "Task title cannot be empty"),
-            TaskError::TaskNotFound(id) => write!(f, "Task #{} not found", id),
-            TaskError::InvalidPriority(input) => write!(
-                f,
-                "Invalid priority '{}' (expected low, medium, high or critical)",
-                input
-            ),
-            TaskError::InvalidNumber(err) => write!(f, "Invalid number: {}", err),
-        } // end match
-    } // end fn fmt
-} // end impl Display
-
-impl From<ParseIntError> for TaskError {
-    fn from(err: ParseIntError) -> Self {
-        TaskError::InvalidNumber(err)
-    }
-}
-
-impl std::error::Error for TaskError {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
