@@ -1,3 +1,5 @@
+use chrono::NaiveDate;
+
 use crate::error::TaskError;
 use crate::priority::Priority;
 use crate::status::Status;
@@ -79,6 +81,19 @@ impl TaskList {
         self.tasks
             .iter()
             .filter(|task| task.title().to_lowercase().contains(&query))
+            .collect()
+    }
+
+    pub fn set_due(&mut self, id: u32, due: Option<NaiveDate>) -> Result<(), TaskError> {
+        let task = self.get_mut(id).ok_or(TaskError::TaskNotFound(id))?;
+        task.set_due(due);
+        Ok(())
+    }
+
+    pub fn overdue(&self, today: NaiveDate) -> Vec<&Task> {
+        self.tasks
+            .iter()
+            .filter(|task| task.is_overdue(today))
             .collect()
     }
 }

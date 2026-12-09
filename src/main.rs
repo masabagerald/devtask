@@ -1,3 +1,4 @@
+use chrono::{Local, NaiveDate};
 use clap::{Parser, Subcommand, ValueEnum};
 use devtask::error::TaskError;
 use devtask::priority::Priority;
@@ -23,12 +24,18 @@ enum Command {
         /// Priority: low, medium, high or critical
         #[arg(short, long, default_value = "medium")]
         priority: Priority,
+        /// Due date, as YYYY-MM-DD
+        #[arg(long)]
+        due: Option<NaiveDate>,
     },
     /// List tasks, highest priority first
     List {
         /// Only show tasks with this status
         #[arg(short, long)]
         status: Option<StatusFilter>,
+        /// Only show tasks past their due date
+        #[arg(long)]
+        overdue: bool,
     },
     /// Start a task
     Start {
@@ -86,14 +93,22 @@ fn main() {
 }
 
 fn run(cli: Cli) -> Result<(), TaskError> {
+    let today = Local::now().date_naive();
     let mut list = demo_list()?;
 
     match cli.command {
-        Command::Add { title, priority } => {
+        Command::Add {
+            title,
+            priority,
+            due,
+        } => {
             let id = list.add(title, priority)?;
+            if due.is_some() {
+                list.set_due(id, due)?;
+            }
             println!("Added task #{id}");
         }
-        Command::List { status } => {
+        Command::List { status, overdue } => {
             let tasks = match status {
                 Some(filter) => {
                     let mut tasks = list.by_status(&filter.to_status());
@@ -103,7 +118,9 @@ fn run(cli: Cli) -> Result<(), TaskError> {
                 None => list.sorted_by_priority(),
             };
             for task in tasks {
-                println!("{task}");
+                if !overdue || task.is_overdue(today) {
+                    println!("{task}");
+                }
             }
         }
         Command::Start { id } => {
@@ -140,5 +157,7 @@ fn demo_list() -> Result<TaskList, TaskError> {
     list.add("Write docs".into(), Priority::Medium)?;
     list.start_task(1)?;
     list.block_task(3, "Waiting on API keys".into())?;
+    list.set_due(2, NaiveDate::from_ymd_opt(2026, 12, 1))?; // in the past: overdue
+    list.set_due(3, NaiveDate::from_ymd_opt(2027, 1, 15))?; // in the future
     Ok(list)
 }
