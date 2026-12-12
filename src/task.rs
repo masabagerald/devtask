@@ -5,7 +5,7 @@ use crate::priority::Priority;
 use crate::status::Status;
 use chrono::NaiveDate;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Task {
     id: u32,
     title: String,
@@ -14,12 +14,46 @@ pub struct Task {
     due: Option<NaiveDate>,
 }
 
+/// Titles must contain something other than whitespace.
+fn validate_title(title: &str) -> Result<(), TaskError> {
+    if title.trim().is_empty() {
+        return Err(TaskError::EmptyTitle);
+    }
+    Ok(())
+}
+
 impl Task {
+    pub fn new(id: u32, title: String, priority: Priority) -> Result<Self, TaskError> {
+        validate_title(&title)?;
+        Ok(Task {
+            id,
+            title,
+            priority,
+            status: Status::Todo,
+            due: None,
+        })
+    }
+
+    /// Rebuild a task loaded from storage.
+    pub(crate) fn from_parts(
+        id: u32,
+        title: String,
+        priority: Priority,
+        status: Status,
+        due: Option<NaiveDate>,
+    ) -> Result<Self, TaskError> {
+        validate_title(&title)?;
+        Ok(Task {
+            id,
+            title,
+            priority,
+            status,
+            due,
+        })
+    }
+
     pub fn id(&self) -> u32 {
         self.id
-    }
-    pub fn status(&self) -> &Status {
-        &self.status
     }
 
     pub fn title(&self) -> &str {
@@ -30,25 +64,22 @@ impl Task {
         &self.priority
     }
 
+    pub fn status(&self) -> &Status {
+        &self.status
+    }
+
+    pub fn due(&self) -> Option<NaiveDate> {
+        self.due
+    }
+
     pub fn rename(&mut self, title: String) -> Result<(), TaskError> {
-        if title.trim().is_empty() {
-            return Err(TaskError::EmptyTitle);
-        }
+        validate_title(&title)?;
         self.title = title;
         Ok(())
     }
-    pub fn new(id: u32, title: String, priority: Priority) -> Result<Self, TaskError> {
-        if title.trim().is_empty() {
-            return Err(TaskError::EmptyTitle);
-        }
 
-        Ok(Task {
-            id,
-            title,
-            priority,
-            status: Status::Todo,
-            due: None,
-        })
+    pub fn set_due(&mut self, due: Option<NaiveDate>) {
+        self.due = due;
     }
 
     pub fn start(&mut self) -> Result<(), TaskError> {
@@ -65,22 +96,21 @@ impl Task {
         })
     }
 
-    pub fn summary(&self) -> String {
-        let status_text = match &self.status {
-            Status::Blocked { blocked_reason } => format!("Blocked: {}", blocked_reason),
-            other => other.label().to_string(),
-        };
-
-        format!(
-            "id: {} {} (Priority: {}, {})",
-            self.id,
-            self.title,
-            self.priority.label(),
-            status_text
-        )
+    pub fn short_title(&self, max_chars: usize) -> &str {
+        match self.title.char_indices().nth(max_chars) {
+            Some((byte_index, _)) => &self.title[..byte_index],
+            None => &self.title,
+        }
     }
 
-    pub fn transition_to(&mut self, next: Status) -> Result<(), TaskError> {
+    pub fn is_overdue(&self, today: NaiveDate) -> bool {
+        match self.due {
+            Some(due) => due < today && self.status != Status::Completed,
+            None => false,
+        }
+    }
+
+    fn transition_to(&mut self, next: Status) -> Result<(), TaskError> {
         if !self.status.can_transition_to(&next) {
             return Err(TaskError::InvalidTransition {
                 task_id: self.id,
@@ -91,67 +121,19 @@ impl Task {
         self.status = next;
         Ok(())
     }
-
-    pub fn short_title(&self, max_chars: usize) -> &str {
-        match self.title.char_indices().nth(max_chars) {
-            Some((byte_index, _)) => &self.title[..byte_index],
-            None => &self.title,
-        }
-    }
-
-    //pub fn due(&self)
-
-    pub fn due(&self) -> Option<NaiveDate> {
-        self.due
-    }
-
-    pub fn set_due(&mut self, due: Option<NaiveDate>) {
-        self.due = due;
-    }
-
-    pub fn is_overdue(&self, today: NaiveDate) -> bool {
-        match self.due {
-            Some(due) => due < today && self.status != Status::Completed,
-            None => false,
-        }
-    }
-
-    /// Rebuild a task loaded from storage.
-    pub(crate) fn from_parts(
-        id: u32,
-        title: String,
-        priority: Priority,
-        status: Status,
-        due: Option<NaiveDate>,
-    ) -> Result<Self, TaskError> {
-        // reject blank titles, as `new` does
-        // otherwise build the Task with all five fields
-        if title.trim().is_empty() {
-            return Err(TaskError::EmptyTitle);
-        }
-        Ok(Self {
-            id,
-            title,
-            priority,
-            status,
-            due,
-        })
-    }
 }
-
-//Display for Task, in task.rs. Produce the same text as summary(), then delete summary() and update the callers. Inside fmt, you can use {} with self.priority and self.status directly, because they implement Display now.
 
 impl fmt::Display for Task {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
-            "id: {} {} (Priority: {}, {}, Due: {})",
-            self.id,
-            self.title,
-            self.priority,
-            self.status,
-            self.due.map_or("None".to_string(), |d| d.to_string())
-        )
+            "id: {} {} (Priority: {}, {}",
+            self.id, self.title, self.priority, self.status
+        )?;
+        if let Some(due) = self.due {
+            write!(f, ", due {due}")?;
+        }
+        write!(f, ")")
     }
 }
 
@@ -162,6 +144,8 @@ pub fn longer_title<'a>(task1: &'a Task, task2: &'a Task) -> &'a str {
         &task2.title
     }
 }
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
