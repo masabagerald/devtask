@@ -115,6 +115,28 @@ impl Task {
             None => false,
         }
     }
+
+    /// Rebuild a task loaded from storage.
+    pub(crate) fn from_parts(
+        id: u32,
+        title: String,
+        priority: Priority,
+        status: Status,
+        due: Option<NaiveDate>,
+    ) -> Result<Self, TaskError> {
+        // reject blank titles, as `new` does
+        // otherwise build the Task with all five fields
+        if title.trim().is_empty() {
+            return Err(TaskError::EmptyTitle);
+        }
+        Ok(Self {
+            id,
+            title,
+            priority,
+            status,
+            due,
+        })
+    }
 }
 
 //Display for Task, in task.rs. Produce the same text as summary(), then delete summary() and update the callers. Inside fmt, you can use {} with self.priority and self.status directly, because they implement Display now.

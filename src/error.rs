@@ -23,6 +23,12 @@ pub enum TaskError {
 
     #[error("Invalid number: {0}")]
     InvalidNumber(#[from] ParseIntError),
+
+    #[error("Database error: {0}")]
+    Database(#[from] rusqlite::Error),
+
+    #[error("Stored data is invalid: {0}")]
+    CorruptData(String),
 }
 #[cfg(test)]
 mod tests {

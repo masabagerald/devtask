@@ -96,6 +96,17 @@ impl TaskList {
             .filter(|task| task.is_overdue(today))
             .collect()
     }
+    /// Rebuild a list from stored tasks. The next id continues after the highest one.
+    pub(crate) fn from_tasks(tasks: Vec<Task>) -> Self {
+        // next_id = highest id + 1, or 1 if there are no tasks
+        let next_id = tasks.iter().map(|task| task.id()).max().unwrap_or(0) + 1;
+        TaskList { tasks, next_id }
+    }
+
+    /// All tasks, in the order they were added.
+    pub fn tasks(&self) -> &[Task] {
+        &self.tasks
+    }
 }
 
 impl Default for TaskList {
@@ -231,5 +242,16 @@ mod tests {
     #[test]
     fn parse_id_rejects_negative() {
         assert!(parse_id("-1").is_err());
+    }
+
+    #[test]
+    fn from_tasks_continues_ids() {
+        let tasks = vec![
+            Task::new(1, "A".into(), Priority::Low).unwrap(),
+            Task::new(5, "B".into(), Priority::Low).unwrap(),
+        ];
+        let mut list = TaskList::from_tasks(tasks);
+        let id = list.add("C".into(), Priority::Low).unwrap();
+        assert_eq!(id, 6);
     }
 }

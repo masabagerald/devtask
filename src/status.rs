@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::error::TaskError;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Todo,
@@ -29,6 +31,37 @@ impl Status {
     }
     pub fn same_kind(&self, other: &Status) -> bool {
         std::mem::discriminant(self) == std::mem::discriminant(other)
+    }
+
+    /// The status kind, as stored in the database.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Status::Todo => "todo",
+            Status::InProgress => "in_progress",
+            Status::Completed => "completed",
+            Status::Blocked { .. } => "blocked",
+        }
+    }
+
+    /// The block reason, if any.
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            Status::Blocked { blocked_reason } => Some(blocked_reason),
+            _ => None,
+        }
+    }
+
+    /// Rebuild a Status from its stored parts.
+    pub fn from_parts(kind: &str, reason: Option<String>) -> Result<Status, TaskError> {
+        match (kind, reason) {
+            ("todo", None) => Ok(Status::Todo),
+            ("in_progress", None) => Ok(Status::InProgress),
+            ("completed", None) => Ok(Status::Completed),
+            ("blocked", Some(blocked_reason)) => Ok(Status::Blocked { blocked_reason }),
+            (kind, reason) => Err(TaskError::CorruptData(format!(
+                "status '{kind}' with reason {reason:?}"
+            ))),
+        }
     }
 }
 
@@ -96,5 +129,22 @@ mod tests {
     #[test]
     fn same_status_is_rejected() {
         assert!(!Status::Todo.can_transition_to(&Status::Todo));
+    }
+
+    #[test]
+    fn status_round_trips_through_parts() {
+        let status = Status::Blocked {
+            blocked_reason: "Waiting for feedback".into(),
+        };
+        let kind = status.kind();
+        let reason = status.reason().map(|s| s.to_string());
+        let rebuilt = Status::from_parts(kind, reason).unwrap();
+        assert_eq!(status, rebuilt);
+    }
+
+    #[test]
+    fn blocked_without_reason_is_corrupt() {
+        let result = Status::from_parts("blocked", None);
+        assert!(result.is_err());
     }
 }
