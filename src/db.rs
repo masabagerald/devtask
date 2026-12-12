@@ -22,6 +22,13 @@ pub fn init(conn: &Connection) -> Result<(), TaskError> {
     Ok(())
 }
 
+/// Open (or create) the database at `path`, and make sure the table exists.
+pub fn open(path: &std::path::Path) -> Result<Connection, TaskError> {
+    let conn = Connection::open(path)?;
+    init(&conn)?;
+    Ok(conn)
+}
+
 /// Replace everything in the database with the tasks in `list`, in one transaction.
 pub fn save_list(conn: &mut Connection, list: &TaskList) -> Result<(), TaskError> {
     let tx = conn.transaction()?;

@@ -1,11 +1,12 @@
 use chrono::{Local, NaiveDate};
 use clap::{Parser, Subcommand, ValueEnum};
-use devtask::error::TaskError;
+use devtask::db;
 use devtask::priority::Priority;
 use devtask::status::Status;
-use devtask::task_list::TaskList;
 use std::cmp::Reverse;
-use std::process;
+use std::error::Error;
+use std::path::PathBuf;
+use std::{env, fs, process};
 
 /// A simple task manager
 #[derive(Parser)]
@@ -84,6 +85,18 @@ impl StatusFilter {
     }
 }
 
+/// Where the database lives: $DEVTASK_DB if set, otherwise the standard data folder.
+fn db_path() -> Result<PathBuf, Box<dyn Error>> {
+    if let Ok(path) = env::var("DEVTASK_DB") {
+        return Ok(PathBuf::from(path));
+    }
+    let dir = dirs::data_dir()
+        .ok_or("could not find a data directory")?
+        .join("devtask");
+    fs::create_dir_all(&dir)?;
+    Ok(dir.join("tasks.db"))
+}
+
 fn main() {
     let cli = Cli::parse();
     if let Err(e) = run(cli) {
@@ -92,21 +105,19 @@ fn main() {
     }
 }
 
-fn run(cli: Cli) -> Result<(), TaskError> {
+fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     let today = Local::now().date_naive();
-    let mut list = demo_list()?;
+    let mut conn = db::open(&db_path()?)?;
+    let mut list = db::load_list(&conn)?;
 
-    match cli.command {
-        Command::Add {
-            title,
-            priority,
-            due,
-        } => {
+    let changed = match cli.command {
+        Command::Add { title, priority, due } => {
             let id = list.add(title, priority)?;
             if due.is_some() {
                 list.set_due(id, due)?;
             }
             println!("Added task #{id}");
+            true
         }
         Command::List { status, overdue } => {
             let tasks = match status {
@@ -122,18 +133,22 @@ fn run(cli: Cli) -> Result<(), TaskError> {
                     println!("{task}");
                 }
             }
+            false
         }
         Command::Start { id } => {
             list.start_task(id)?;
             println!("Started task #{id}");
+            true
         }
         Command::Complete { id } => {
             list.complete_task(id)?;
             println!("Completed task #{id}");
+            true
         }
         Command::Block { id, reason } => {
             list.block_task(id, reason)?;
             println!("Blocked task #{id}");
+            true
         }
         Command::Search { query } => {
             let results = list.search(&query);
@@ -144,20 +159,13 @@ fn run(cli: Cli) -> Result<(), TaskError> {
                     println!("{task}");
                 }
             }
+            false
         }
+    };
+
+    if changed {
+        db::save_list(&mut conn, &list)?;
     }
 
     Ok(())
-}
-
-fn demo_list() -> Result<TaskList, TaskError> {
-    let mut list = TaskList::new();
-    list.add("Learn Rust".into(), Priority::High)?;
-    list.add("Build a Rust project".into(), Priority::Critical)?;
-    list.add("Write docs".into(), Priority::Medium)?;
-    list.start_task(1)?;
-    list.block_task(3, "Waiting on API keys".into())?;
-    list.set_due(2, NaiveDate::from_ymd_opt(2026, 12, 1))?; // in the past: overdue
-    list.set_due(3, NaiveDate::from_ymd_opt(2027, 1, 15))?; // in the future
-    Ok(list)
 }
