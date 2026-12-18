@@ -104,22 +104,17 @@ fn main() {
         process::exit(1);
     }
 }
-
 fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     let today = Local::now().date_naive();
-    let mut conn = db::open(&db_path()?)?;
-    let mut list = db::load_list(&conn)?;
+    let mut service = TaskService::new(SqliteStorage::open(&db_path()?)?);
 
-    let changed = match cli.command {
+    match cli.command {
         Command::Add { title, priority, due } => {
-            let id = list.add(title, priority)?;
-            if due.is_some() {
-                list.set_due(id, due)?;
-            }
+            let id = service.add(title, priority, due)?;
             println!("Added task #{id}");
-            true
         }
         Command::List { status, overdue } => {
+            let list = service.tasks()?;
             let tasks = match status {
                 Some(filter) => {
                     let mut tasks = list.by_status(&filter.to_status());
@@ -133,24 +128,21 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
                     println!("{task}");
                 }
             }
-            false
         }
         Command::Start { id } => {
-            list.start_task(id)?;
+            service.start(id)?;
             println!("Started task #{id}");
-            true
         }
         Command::Complete { id } => {
-            list.complete_task(id)?;
+            service.complete(id)?;
             println!("Completed task #{id}");
-            true
         }
         Command::Block { id, reason } => {
-            list.block_task(id, reason)?;
+            service.block(id, reason)?;
             println!("Blocked task #{id}");
-            true
         }
         Command::Search { query } => {
+            let list = service.tasks()?;
             let results = list.search(&query);
             if results.is_empty() {
                 println!("No tasks found matching '{query}'");
@@ -159,12 +151,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
                     println!("{task}");
                 }
             }
-            false
         }
-    };
-
-    if changed {
-        db::save_list(&mut conn, &list)?;
     }
 
     Ok(())
