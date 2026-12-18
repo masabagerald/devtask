@@ -7,6 +7,8 @@ use std::cmp::Reverse;
 use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs, process};
+use devtask::service::TaskService;
+use devtask::storage::SqliteStorage;
 
 /// A simple task manager
 #[derive(Parser)]
