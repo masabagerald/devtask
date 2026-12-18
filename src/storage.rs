@@ -12,6 +12,17 @@ pub trait Storage {
     fn save(&mut self, list: &TaskList) -> Result<(), TaskError>;
 }
 
+/// Lets a boxed storage, including `Box<dyn Storage>`, be used wherever a `Storage` is expected.
+impl<S: Storage + ?Sized> Storage for Box<S> {
+    fn load(&self) -> Result<TaskList, TaskError> {
+        (**self).load()
+    }
+
+    fn save(&mut self, list: &TaskList) -> Result<(), TaskError> {
+        (**self).save(list)
+    }
+}
+
 /// Stores tasks in an SQLite database.
 pub struct SqliteStorage {
     conn: Connection,
@@ -35,20 +46,25 @@ impl Storage for SqliteStorage {
     }
 }
 
-/// Keeps tasks in memory. Nothing is written to disk; useful for tests.
+/// Keeps tasks in memory. Nothing is written to disk.
+/// Used for tests and for `--dry-run`.
 #[derive(Default)]
 pub struct MemoryStorage {
     list: TaskList,
 }
 
+impl From<TaskList> for MemoryStorage {
+    fn from(list: TaskList) -> Self {
+        MemoryStorage { list }
+    }
+}
+
 impl Storage for MemoryStorage {
     fn load(&self) -> Result<TaskList, TaskError> {
-         Ok(self.list.clone())       
-        
+        Ok(self.list.clone())
     }
 
     fn save(&mut self, list: &TaskList) -> Result<(), TaskError> {
-        // your turn: replace self.list with a copy of `list`, then return Ok(())
         self.list = list.clone();
         Ok(())
     }
@@ -90,6 +106,19 @@ mod tests {
     fn sqlite_storage_round_trip() {
         let mut storage = SqliteStorage::open(Path::new(":memory:")).unwrap();
         check_round_trip(&mut storage);
+    }
+
+    #[test]
+    fn boxed_storage_round_trip() {
+        let mut storage: Box<dyn Storage> = Box::new(MemoryStorage::default());
+        check_round_trip(&mut storage);
+    }
+
+    #[test]
+    fn memory_storage_from_list_keeps_tasks() {
+        let list = sample_list();
+        let storage = MemoryStorage::from(list.clone());
+        assert_eq!(storage.load().unwrap().tasks(), list.tasks());
     }
 
     #[test]

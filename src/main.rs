@@ -1,19 +1,22 @@
 use chrono::{Local, NaiveDate};
 use clap::{Parser, Subcommand, ValueEnum};
-use devtask::db;
 use devtask::priority::Priority;
+use devtask::service::TaskService;
 use devtask::status::Status;
+use devtask::storage::{MemoryStorage, SqliteStorage, Storage};
 use std::cmp::Reverse;
 use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs, process};
-use devtask::service::TaskService;
-use devtask::storage::SqliteStorage;
 
 /// A simple task manager
 #[derive(Parser)]
 #[command(name = "devtask", version, about)]
 struct Cli {
+    /// Show what a command would do, without saving anything
+    #[arg(long, global = true)]
+    dry_run: bool,
+
     #[command(subcommand)]
     command: Command,
 }
@@ -99,6 +102,17 @@ fn db_path() -> Result<PathBuf, Box<dyn Error>> {
     Ok(dir.join("tasks.db"))
 }
 
+/// The real database, or an in-memory copy of it for --dry-run.
+fn choose_storage(dry_run: bool) -> Result<Box<dyn Storage>, Box<dyn Error>> {
+    let sqlite = SqliteStorage::open(&db_path()?)?;
+    if dry_run {
+        let copy = MemoryStorage::from(sqlite.load()?);
+        Ok(Box::new(copy))
+    } else {
+        Ok(Box::new(sqlite))
+    }
+}
+
 fn main() {
     let cli = Cli::parse();
     if let Err(e) = run(cli) {
@@ -106,9 +120,11 @@ fn main() {
         process::exit(1);
     }
 }
+
 fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     let today = Local::now().date_naive();
-    let mut service = TaskService::new(SqliteStorage::open(&db_path()?)?);
+    let dry_run = cli.dry_run;
+    let mut service = TaskService::new(choose_storage(dry_run)?);
 
     match cli.command {
         Command::Add { title, priority, due } => {
@@ -154,6 +170,10 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
                 }
             }
         }
+    }
+
+    if dry_run {
+        println!("(dry run: nothing was saved)");
     }
 
     Ok(())
