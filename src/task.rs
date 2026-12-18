@@ -5,7 +5,8 @@ use crate::priority::Priority;
 use crate::status::Status;
 use chrono::NaiveDate;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq,Clone)]
+
 pub struct Task {
     id: u32,
     title: String,

@@ -5,6 +5,7 @@ use crate::priority::Priority;
 use crate::status::Status;
 use crate::task::Task;
 
+#[derive(Debug, Clone)]
 pub struct TaskList {
     tasks: Vec<Task>,
     next_id: u32,
