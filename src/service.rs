@@ -47,7 +47,7 @@ impl<S: Storage> TaskService<S> {
         self.update(|list| list.block_task(id, reason))
     }
 
-        /// Replace all stored tasks with `imported`. Returns how many tasks there are now.
+    /// Replace all stored tasks with `imported`. Returns how many tasks there are now.
     pub fn import(&mut self, imported: TaskList) -> Result<usize, TaskError> {
         self.update(|list| {
             *list = imported;
@@ -98,7 +98,9 @@ mod tests {
     #[test]
     fn add_saves_the_new_task() {
         let mut service = service();
-        let id = service.add("Write docs".into(), Priority::Low, None).unwrap();
+        let id = service
+            .add("Write docs".into(), Priority::Low, None)
+            .unwrap();
         assert_eq!(id, 1);
         assert_eq!(service.tasks().unwrap().len(), 1);
     }
@@ -106,7 +108,9 @@ mod tests {
     #[test]
     fn successful_change_saves_once() {
         let mut service = service();
-        let id = service.add("Write docs".into(), Priority::Low, None).unwrap();
+        let id = service
+            .add("Write docs".into(), Priority::Low, None)
+            .unwrap();
         service.start(id).unwrap();
         assert_eq!(service.storage.saves, 2);
     }
@@ -114,7 +118,9 @@ mod tests {
     #[test]
     fn failed_change_does_not_save() {
         let mut service = service();
-        service.add("Write docs".into(), Priority::Low, None).unwrap();
+        service
+            .add("Write docs".into(), Priority::Low, None)
+            .unwrap();
 
         assert!(service.start(99).is_err());
         assert_eq!(service.storage.saves, 1);
@@ -123,7 +129,9 @@ mod tests {
     #[test]
     fn illegal_transition_does_not_save() {
         let mut service = service();
-        let id = service.add("Write docs".into(), Priority::Low, None).unwrap();
+        let id = service
+            .add("Write docs".into(), Priority::Low, None)
+            .unwrap();
 
         assert!(service.complete(id).is_err());
         assert_eq!(service.storage.saves, 1);

@@ -32,6 +32,8 @@ pub enum TaskError {
 
     #[error("Invalid JSON: {0}")]
     InvalidJson(String),
+    #[error("Export failed: {0}")]
+    Export(String),
 }
 #[cfg(test)]
 mod tests {

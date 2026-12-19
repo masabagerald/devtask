@@ -1,5 +1,5 @@
 use chrono::NaiveDate;
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 
 use crate::error::TaskError;
 use crate::priority::Priority;
@@ -99,10 +99,13 @@ mod tests {
     fn round_trip_preserves_tasks() {
         let mut list = TaskList::new();
         list.add("Plain todo".into(), Priority::Low).unwrap();
-        let id2 = list.add("In progress, with a due date".into(), Priority::High).unwrap();
+        let id2 = list
+            .add("In progress, with a due date".into(), Priority::High)
+            .unwrap();
         let id3 = list.add("Blocked".into(), Priority::Critical).unwrap();
         list.start_task(id2).unwrap();
-        list.set_due(id2, NaiveDate::from_ymd_opt(2026, 12, 15)).unwrap();
+        list.set_due(id2, NaiveDate::from_ymd_opt(2026, 12, 15))
+            .unwrap();
         list.block_task(id3, "Waiting on API keys".into()).unwrap();
 
         let mut conn = test_db();

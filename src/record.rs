@@ -7,7 +7,7 @@ use crate::status::Status;
 use crate::task::Task;
 use crate::task_list::TaskList;
 
-/// One task, as it appears in an export file.
+/// One task, as it appears in a JSON export file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TaskRecord {
     pub id: u32,
@@ -61,6 +61,39 @@ pub fn from_json(text: &str) -> Result<TaskList, TaskError> {
     Ok(TaskList::from_tasks(tasks))
 }
 
+/// One task as a CSV row. Every column is always written, so rows line up.
+#[derive(Serialize)]
+struct CsvRow<'a> {
+    id: u32,
+    title: &'a str,
+    priority: Priority,
+    status: &'a str,
+    blocked_reason: Option<&'a str>,
+    due: Option<NaiveDate>,
+}
+
+/// All tasks as CSV, with a header row.
+pub fn to_csv(list: &TaskList) -> Result<String, TaskError> {
+    let mut writer = csv::Writer::from_writer(vec![]);
+    for task in list.tasks() {
+        let row = CsvRow {
+            id: task.id(),
+            title: task.title(),
+            priority: *task.priority(),
+            status: task.status().kind(),
+            blocked_reason: task.status().reason(),
+            due: task.due(),
+        };
+        writer
+            .serialize(row)
+            .map_err(|e| TaskError::Export(e.to_string()))?;
+    }
+    let bytes = writer
+        .into_inner()
+        .map_err(|e| TaskError::Export(e.to_string()))?;
+    String::from_utf8(bytes).map_err(|e| TaskError::Export(e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,7 +105,8 @@ mod tests {
         let id2 = list.add("In progress".into(), Priority::High).unwrap();
         let id3 = list.add("Blocked".into(), Priority::Critical).unwrap();
         list.start_task(id2).unwrap();
-        list.set_due(id2, NaiveDate::from_ymd_opt(2026, 12, 15)).unwrap();
+        list.set_due(id2, NaiveDate::from_ymd_opt(2026, 12, 15))
+            .unwrap();
         list.block_task(id3, "Waiting on API keys".into()).unwrap();
 
         let json = to_json(&list).unwrap();
@@ -97,5 +131,43 @@ mod tests {
     fn blocked_without_reason_is_rejected() {
         let json = r#"[{"id": 1, "title": "X", "priority": "low", "status": "blocked"}]"#;
         assert!(matches!(from_json(json), Err(TaskError::CorruptData(_))));
+    }
+
+    #[test]
+    fn csv_has_a_header_and_one_row_per_task() {
+        let mut list = TaskList::new();
+        list.add("First".into(), Priority::High).unwrap();
+        list.add("Second".into(), Priority::Low).unwrap();
+
+        let csv = to_csv(&list).unwrap();
+
+        assert_eq!(csv.lines().count(), 3);
+    }
+
+    #[test]
+    fn csv_columns_line_up() {
+        let mut list = TaskList::new();
+        let id1 = list.add("Plain".into(), Priority::High).unwrap();
+        let id2 = list.add("Blocked".into(), Priority::Low).unwrap();
+        list.set_due(id1, NaiveDate::from_ymd_opt(2026, 12, 15))
+            .unwrap();
+        list.block_task(id2, "Waiting on API keys".into()).unwrap();
+
+        let expected = "\
+id,title,priority,status,blocked_reason,due
+1,Plain,high,todo,,2026-12-15
+2,Blocked,low,blocked,Waiting on API keys,
+";
+        assert_eq!(to_csv(&list).unwrap(), expected);
+    }
+
+    #[test]
+    fn csv_quotes_commas_in_titles() {
+        let mut list = TaskList::new();
+        list.add("Report, final".into(), Priority::Medium).unwrap();
+
+        let csv = to_csv(&list).unwrap();
+
+        assert!(csv.contains("\"Report, final\""));
     }
 }

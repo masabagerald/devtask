@@ -1,6 +1,7 @@
 use chrono::{Local, NaiveDate};
 use clap::{Parser, Subcommand, ValueEnum};
 use devtask::priority::Priority;
+use devtask::record;
 use devtask::service::TaskService;
 use devtask::status::Status;
 use devtask::storage::{MemoryStorage, SqliteStorage, Storage};
@@ -8,7 +9,6 @@ use std::cmp::Reverse;
 use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs, process};
-use devtask::record;
 
 /// A simple task manager
 #[derive(Parser)]
@@ -66,7 +66,7 @@ enum Command {
         /// Text to look for (case-insensitive)
         query: String,
     },
-        /// Export all tasks to a JSON file
+    /// Export all tasks to a JSON file
     Export {
         /// File to write
         path: PathBuf,
@@ -138,7 +138,11 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
     let mut service = TaskService::new(choose_storage(dry_run)?);
 
     match cli.command {
-        Command::Add { title, priority, due } => {
+        Command::Add {
+            title,
+            priority,
+            due,
+        } => {
             let id = service.add(title, priority, due)?;
             println!("Added task #{id}");
         }
@@ -181,7 +185,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
                 }
             }
         }
-                Command::Export { path } => {
+        Command::Export { path } => {
             let json = record::to_json(&service.tasks()?)?;
             fs::write(&path, json)?;
             println!("Exported tasks to {}", path.display());

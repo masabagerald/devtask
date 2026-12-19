@@ -5,7 +5,7 @@ use crate::priority::Priority;
 use crate::status::Status;
 use chrono::NaiveDate;
 
-#[derive(Debug, PartialEq,Clone)]
+#[derive(Debug, PartialEq, Clone)]
 
 pub struct Task {
     id: u32,
@@ -145,7 +145,6 @@ pub fn longer_title<'a>(task1: &'a Task, task2: &'a Task) -> &'a str {
         &task2.title
     }
 }
-
 
 #[cfg(test)]
 mod tests {
