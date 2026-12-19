@@ -8,6 +8,7 @@ use std::cmp::Reverse;
 use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs, process};
+use devtask::record;
 
 /// A simple task manager
 #[derive(Parser)]
@@ -64,6 +65,16 @@ enum Command {
     Search {
         /// Text to look for (case-insensitive)
         query: String,
+    },
+        /// Export all tasks to a JSON file
+    Export {
+        /// File to write
+        path: PathBuf,
+    },
+    /// Replace all tasks with the ones in a JSON file
+    Import {
+        /// File to read
+        path: PathBuf,
     },
 }
 
@@ -169,6 +180,17 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
                     println!("{task}");
                 }
             }
+        }
+                Command::Export { path } => {
+            let json = record::to_json(&service.tasks()?)?;
+            fs::write(&path, json)?;
+            println!("Exported tasks to {}", path.display());
+        }
+        Command::Import { path } => {
+            let text = fs::read_to_string(&path)?;
+            let list = record::from_json(&text)?;
+            let count = service.import(list)?;
+            println!("Imported {count} tasks from {}", path.display());
         }
     }
 

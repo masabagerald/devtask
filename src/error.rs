@@ -29,6 +29,9 @@ pub enum TaskError {
 
     #[error("Stored data is invalid: {0}")]
     CorruptData(String),
+
+    #[error("Invalid JSON: {0}")]
+    InvalidJson(String),
 }
 #[cfg(test)]
 mod tests {

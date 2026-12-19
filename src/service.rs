@@ -47,6 +47,14 @@ impl<S: Storage> TaskService<S> {
         self.update(|list| list.block_task(id, reason))
     }
 
+        /// Replace all stored tasks with `imported`. Returns how many tasks there are now.
+    pub fn import(&mut self, imported: TaskList) -> Result<usize, TaskError> {
+        self.update(|list| {
+            *list = imported;
+            Ok(list.len())
+        })
+    }
+
     /// Load the list, apply `change`, and save only if `change` succeeded.
     fn update<T>(
         &mut self,

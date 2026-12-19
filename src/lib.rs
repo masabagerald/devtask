@@ -6,3 +6,4 @@ pub mod task_list;
 pub mod db;
 pub mod storage;
 pub mod service;
+pub mod record;
