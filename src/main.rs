@@ -66,10 +66,13 @@ enum Command {
         /// Text to look for (case-insensitive)
         query: String,
     },
-    /// Export all tasks to a JSON file
+    /// Export all tasks to a file
     Export {
         /// File to write
         path: PathBuf,
+        /// File format
+        #[arg(long, value_enum, default_value = "json")]
+        format: ExportFormat,
     },
     /// Replace all tasks with the ones in a JSON file
     Import {
@@ -99,6 +102,13 @@ impl StatusFilter {
             },
         }
     }
+}
+
+/// File formats for `export`.
+#[derive(Clone, Copy, ValueEnum)]
+enum ExportFormat {
+    Json,
+    Csv,
 }
 
 /// Where the database lives: $DEVTASK_DB if set, otherwise the standard data folder.
@@ -185,13 +195,19 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
                 }
             }
         }
-        Command::Export { path } => {
-            let json = record::to_json(&service.tasks()?)?;
-            fs::write(&path, json)?;
-            println!("Exported tasks to {}", path.display());
+        Command::Export { path, format } => {
+            let list = service.tasks()?;
+            let text = match format {
+                ExportFormat::Json => record::to_json(&list)? + "\n",
+                ExportFormat::Csv => record::to_csv(&list)?,
+            };
+            fs::write(&path, text)
+                .map_err(|e| format!("could not write {}: {e}", path.display()))?;
+            println!("Exported {} tasks to {}", list.len(), path.display());
         }
         Command::Import { path } => {
-            let text = fs::read_to_string(&path)?;
+            let text = fs::read_to_string(&path)
+                .map_err(|e| format!("could not read {}: {e}", path.display()))?;
             let list = record::from_json(&text)?;
             let count = service.import(list)?;
             println!("Imported {count} tasks from {}", path.display());
