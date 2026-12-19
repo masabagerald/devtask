@@ -1,3 +1,4 @@
+use std::env;
 use std::error::Error;
 use std::fs;
 use std::io;
@@ -17,8 +18,11 @@ pub struct Config {
     pub database: Option<PathBuf>,
 }
 
-/// Where the config file lives, if the OS has a config folder.
+/// Where the config file lives: $DEVTASK_CONFIG if set, otherwise the standard config folder.
 pub fn config_path() -> Option<PathBuf> {
+    if let Ok(path) = env::var("DEVTASK_CONFIG") {
+        return Some(PathBuf::from(path));
+    }
     dirs::config_dir().map(|dir| dir.join("devtask").join("config.toml"))
 }
 
@@ -37,7 +41,8 @@ pub fn load() -> Result<Config, Box<dyn Error>> {
     match fs::read_to_string(&path) {
         Ok(text) => {
             info!(path = %path.display(), "loaded config");
-            parse(&text).map_err(|e| format!("invalid config file {}: {e}", path.display()).into())
+            parse(&text)
+                .map_err(|e| format!("invalid config file {}: {e}", path.display()).into())
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             debug!(path = %path.display(), "no config file; using defaults");
