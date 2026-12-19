@@ -1,5 +1,8 @@
+mod config;
+
 use chrono::{Local, NaiveDate};
 use clap::{Parser, Subcommand, ValueEnum};
+use config::Config;
 use devtask::priority::Priority;
 use devtask::record;
 use devtask::service::TaskService;
@@ -28,9 +31,9 @@ enum Command {
     Add {
         /// Title of the task
         title: String,
-        /// Priority: low, medium, high or critical
-        #[arg(short, long, default_value = "medium")]
-        priority: Priority,
+        /// Priority: low, medium, high or critical [default: from config, or medium]
+        #[arg(short, long)]
+        priority: Option<Priority>,
         /// Due date, as YYYY-MM-DD
         #[arg(long)]
         due: Option<NaiveDate>,
@@ -79,6 +82,8 @@ enum Command {
         /// File to read
         path: PathBuf,
     },
+    /// Show where the config file is, and the settings in effect
+    Config,
 }
 
 /// The statuses a user can filter by on the command line.
@@ -111,10 +116,13 @@ enum ExportFormat {
     Csv,
 }
 
-/// Where the database lives: $DEVTASK_DB if set, otherwise the standard data folder.
-fn db_path() -> Result<PathBuf, Box<dyn Error>> {
+/// Where the database lives: $DEVTASK_DB, then the config file, then the standard data folder.
+fn db_path(config: &Config) -> Result<PathBuf, Box<dyn Error>> {
     if let Ok(path) = env::var("DEVTASK_DB") {
         return Ok(PathBuf::from(path));
+    }
+    if let Some(path) = &config.database {
+        return Ok(path.clone());
     }
     let dir = dirs::data_dir()
         .ok_or("could not find a data directory")?
@@ -124,8 +132,8 @@ fn db_path() -> Result<PathBuf, Box<dyn Error>> {
 }
 
 /// The real database, or an in-memory copy of it for --dry-run.
-fn choose_storage(dry_run: bool) -> Result<Box<dyn Storage>, Box<dyn Error>> {
-    let sqlite = SqliteStorage::open(&db_path()?)?;
+fn choose_storage(dry_run: bool, config: &Config) -> Result<Box<dyn Storage>, Box<dyn Error>> {
+    let sqlite = SqliteStorage::open(&db_path(config)?)?;
     if dry_run {
         let copy = MemoryStorage::from(sqlite.load()?);
         Ok(Box::new(copy))
@@ -143,9 +151,10 @@ fn main() {
 }
 
 fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
+    let config = config::load()?;
     let today = Local::now().date_naive();
     let dry_run = cli.dry_run;
-    let mut service = TaskService::new(choose_storage(dry_run)?);
+    let mut service = TaskService::new(choose_storage(dry_run, &config)?);
 
     match cli.command {
         Command::Add {
@@ -153,6 +162,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
             priority,
             due,
         } => {
+            let priority = priority.unwrap_or(config.default_priority);
             let id = service.add(title, priority, due)?;
             println!("Added task #{id}");
         }
@@ -211,6 +221,14 @@ fn run(cli: Cli) -> Result<(), Box<dyn Error>> {
             let list = record::from_json(&text)?;
             let count = service.import(list)?;
             println!("Imported {count} tasks from {}", path.display());
+        }
+        Command::Config => {
+            match config::config_path() {
+                Some(path) => println!("Config file:      {}", path.display()),
+                None => println!("Config file:      (no config folder on this system)"),
+            }
+            println!("Database:         {}", db_path(&config)?.display());
+            println!("Default priority: {}", config.default_priority);
         }
     }
 
