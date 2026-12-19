@@ -1,5 +1,6 @@
 use chrono::NaiveDate;
 use rusqlite::{Connection, params};
+use tracing::{debug, info};
 
 use crate::error::TaskError;
 use crate::priority::Priority;
@@ -24,6 +25,7 @@ pub fn init(conn: &Connection) -> Result<(), TaskError> {
 
 /// Open (or create) the database at `path`, and make sure the table exists.
 pub fn open(path: &std::path::Path) -> Result<Connection, TaskError> {
+    info!(path = %path.display(), "opening database");
     let conn = Connection::open(path)?;
     init(&conn)?;
     Ok(conn)
@@ -50,6 +52,7 @@ pub fn save_list(conn: &mut Connection, list: &TaskList) -> Result<(), TaskError
         }
     }
     tx.commit()?;
+    debug!(count = list.tasks().len(), "saved tasks");
     Ok(())
 }
 
@@ -82,6 +85,7 @@ pub fn load_list(conn: &Connection) -> Result<TaskList, TaskError> {
         tasks.push(task);
     }
 
+    debug!(count = tasks.len(), "loaded tasks");
     Ok(TaskList::from_tasks(tasks))
 }
 

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use devtask::priority::Priority;
 use serde::Deserialize;
+use tracing::{debug, info};
 
 /// Settings from ~/.config/devtask/config.toml. Every setting is optional.
 #[derive(Debug, Default, Deserialize)]
@@ -29,14 +30,19 @@ pub fn parse(text: &str) -> Result<Config, toml::de::Error> {
 /// Load the config file. A missing file means "use the defaults".
 pub fn load() -> Result<Config, Box<dyn Error>> {
     let Some(path) = config_path() else {
+        debug!("no config folder on this system; using defaults");
         return Ok(Config::default());
     };
 
     match fs::read_to_string(&path) {
         Ok(text) => {
+            info!(path = %path.display(), "loaded config");
             parse(&text).map_err(|e| format!("invalid config file {}: {e}", path.display()).into())
         }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Config::default()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            debug!(path = %path.display(), "no config file; using defaults");
+            Ok(Config::default())
+        }
         Err(e) => Err(format!("could not read {}: {e}", path.display()).into()),
     }
 }

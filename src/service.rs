@@ -1,4 +1,5 @@
 use chrono::NaiveDate;
+use tracing::{debug, warn};
 
 use crate::error::TaskError;
 use crate::priority::Priority;
@@ -50,6 +51,7 @@ impl<S: Storage> TaskService<S> {
     /// Replace all stored tasks with `imported`. Returns how many tasks there are now.
     pub fn import(&mut self, imported: TaskList) -> Result<usize, TaskError> {
         self.update(|list| {
+            warn!(replaced = list.len(), "import replaces all existing tasks");
             *list = imported;
             Ok(list.len())
         })
@@ -61,7 +63,13 @@ impl<S: Storage> TaskService<S> {
         change: impl FnOnce(&mut TaskList) -> Result<T, TaskError>,
     ) -> Result<T, TaskError> {
         let mut list = self.storage.load()?;
-        let result = change(&mut list)?;
+        let result = match change(&mut list) {
+            Ok(result) => result,
+            Err(e) => {
+                debug!(error = %e, "change rejected; nothing saved");
+                return Err(e);
+            }
+        };
         self.storage.save(&list)?;
         Ok(result)
     }

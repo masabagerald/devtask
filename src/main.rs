@@ -12,6 +12,7 @@ use std::cmp::Reverse;
 use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs, process};
+use tracing::{Level, info};
 
 /// A simple task manager
 #[derive(Parser)]
@@ -20,6 +21,10 @@ struct Cli {
     /// Show what a command would do, without saving anything
     #[arg(long, global = true)]
     dry_run: bool,
+
+    /// Show more detail: -v for info, -vv for debug
+    #[arg(short, long, action = clap::ArgAction::Count, global = true)]
+    verbose: u8,
 
     #[command(subcommand)]
     command: Command,
@@ -135,6 +140,7 @@ fn db_path(config: &Config) -> Result<PathBuf, Box<dyn Error>> {
 fn choose_storage(dry_run: bool, config: &Config) -> Result<Box<dyn Storage>, Box<dyn Error>> {
     let sqlite = SqliteStorage::open(&db_path(config)?)?;
     if dry_run {
+        info!("dry run: changes go to an in-memory copy");
         let copy = MemoryStorage::from(sqlite.load()?);
         Ok(Box::new(copy))
     } else {
@@ -142,8 +148,24 @@ fn choose_storage(dry_run: bool, config: &Config) -> Result<Box<dyn Storage>, Bo
     }
 }
 
+/// Send log messages to stderr. -v shows info, -vv shows debug.
+fn init_logging(verbose: u8) {
+    let level = match verbose {
+        0 => Level::WARN,
+        1 => Level::INFO,
+        _ => Level::DEBUG,
+    };
+    tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(std::io::stderr)
+        .without_time()
+        .with_target(false)
+        .init();
+}
+
 fn main() {
     let cli = Cli::parse();
+    init_logging(cli.verbose);
     if let Err(e) = run(cli) {
         eprintln!("Error: {e}");
         process::exit(1);
